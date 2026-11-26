@@ -3,7 +3,7 @@
 MQTT_HOST ?= test.mosquitto.org
 MQTT_PORT ?= 1883
 
-.PHONY: generate generate-go generate-ts publish-dev-sensors
+.PHONY: generate generate-go generate-ts publish-dev-sensors publish-dev-events
 
 generate: generate-go generate-ts
 
@@ -22,3 +22,13 @@ publish-dev-sensors:
 	@mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 0 -t "$(MQTT_TOPIC_PREFIX)/sensor/distance" -m "{\"device_id\":\"pi5-gateway\",\"boot_id\":\"dev-distance-$$(date +%s%N)\",\"seq\":1,\"ts\":\"$$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"uptime_ms\":1000,\"simulated\":true,\"value\":85.0,\"valid\":true,\"unit\":\"mm\"}"
 	@mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 0 -t "$(MQTT_TOPIC_PREFIX)/sensor/light" -m "{\"device_id\":\"pi5-gateway\",\"boot_id\":\"dev-light-$$(date +%s%N)\",\"seq\":1,\"ts\":\"$$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"uptime_ms\":1000,\"simulated\":true,\"value\":32.5,\"valid\":true,\"unit\":\"lux\"}"
 	@echo "Published development sensor readings to $(MQTT_TOPIC_PREFIX)/sensor/*"
+
+publish-dev-events:
+	@test -n "$(MQTT_TOPIC_PREFIX)" || (echo "Set MQTT_TOPIC_PREFIX in .env" >&2; exit 1)
+	@command -v mosquitto_pub >/dev/null || (echo "mosquitto_pub is required" >&2; exit 1)
+	@command -v uuidgen >/dev/null || (echo "uuidgen is required" >&2; exit 1)
+	@for kind in lockout spoof loiter; do \
+		id=$$(uuidgen); recorded_at=$$(date -u +%Y-%m-%dT%H:%M:%SZ); \
+		mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 1 -t "$(MQTT_TOPIC_PREFIX)/door/access/event" -m "{\"id\":\"$$id\",\"kind\":\"$$kind\",\"recorded_at\":\"$$recorded_at\",\"device_id\":\"pi5-gateway\",\"simulated\":true}" || exit 1; \
+		echo "Published Pi $$kind access event: $$id"; \
+	done

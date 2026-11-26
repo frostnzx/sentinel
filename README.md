@@ -18,6 +18,8 @@ For fake readings and simulated command handling, run `MQTT_URL=tcp://mqtt:1883 
 
 To publish one development reading for every sensor to the public broker, set `MQTT_TOPIC_PREFIX` in `.env` and run `make publish-dev-sensors`. The target publishes motion detected, door open, vibration detected, 85 mm distance, and 32.5 lux. It creates fresh boot IDs on every run so the API does not discard repeated development messages as duplicates. Override the broker with `MQTT_HOST` and `MQTT_PORT` when needed.
 
+To populate Access History with test data, run `make publish-dev-events`. It publishes a simulated Pi `lockout` access event and an ESP32 `tamper` alert with fresh IDs. Refresh http://localhost:3000/events to see them. It uses the same `MQTT_TOPIC_PREFIX`, `MQTT_HOST`, and `MQTT_PORT` settings as `publish-dev-sensors`.
+
 ## Contracts and limitations
 
 [OpenAPI](contracts/openapi.json) is the shared HTTP contract; run `make generate` after changing it. The public test broker permits others to publish and read raw topics, including lock commands and face embeddings. Its topic prefix avoids accidental collisions but does not control access. Public-broker automatic unlocking stops when the internet or broker is unavailable.
