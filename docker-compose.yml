@@ -41,7 +41,6 @@ services:
     depends_on:
       db: { condition: service_healthy }
   face-ai:
-    profiles: [enrollment]
     build:
       context: .
       dockerfile: ai/Dockerfile
