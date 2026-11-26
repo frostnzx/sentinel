@@ -12,16 +12,16 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-  mqtt:
-    profiles: [sim]
-    image: eclipse-mosquitto:2.0
-    ports: ["1883:1883"]
-    volumes: ["./infra/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
-    healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h localhost -t '$$SYS/broker/uptime' -C 1 -W 2 >/dev/null"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
+  # mqtt:
+  #   profiles: [sim]
+  #   image: eclipse-mosquitto:2.0
+  #   ports: ["1883:1883"]
+  #   volumes: ["./infra/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "mosquitto_sub -h localhost -t '$$SYS/broker/uptime' -C 1 -W 2 >/dev/null"]
+  #     interval: 3s
+  #     timeout: 3s
+  #     retries: 20
   api:
     build:
       context: .
