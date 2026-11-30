@@ -66,7 +66,7 @@ func main() {
 	if len(prefix) < 12 || prefix == "school-demo" || strings.Contains(prefix, "replace") || strings.ContainsAny(prefix, "+# ") {
 		log.Fatal("set a unique MQTT_TOPIC_PREFIX")
 	}
-	emailConfig, err := scanFailureEmailConfigFromEnv()
+	ntfyTopic, err := scanFailureNtfyTopicFromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -79,8 +79,8 @@ func main() {
 	}
 	go a.logSnapshots(ctx)
 	go a.visitorWorker(ctx)
-	if emailConfig != nil {
-		go a.scanFailureEmailWorker(ctx, *emailConfig)
+	if ntfyTopic != "" {
+		go a.scanFailureNtfyWorker(ctx, ntfyTopic)
 	}
 	a.connectMQTT()
 	r := chi.NewRouter()
