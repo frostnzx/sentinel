@@ -66,6 +66,10 @@ func main() {
 	if len(prefix) < 12 || prefix == "school-demo" || strings.Contains(prefix, "replace") || strings.ContainsAny(prefix, "+# ") {
 		log.Fatal("set a unique MQTT_TOPIC_PREFIX")
 	}
+	emailConfig, err := scanFailureEmailConfigFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
 	a := &App{db: pool, prefix: prefix, latest: map[string]StoredReading{}}
 	if err := a.restoreLatest(ctx); err != nil {
 		log.Fatal(err)
@@ -75,6 +79,9 @@ func main() {
 	}
 	go a.logSnapshots(ctx)
 	go a.visitorWorker(ctx)
+	if emailConfig != nil {
+		go a.scanFailureEmailWorker(ctx, *emailConfig)
+	}
 	a.connectMQTT()
 	r := chi.NewRouter()
 	r.Get("/health/live", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
