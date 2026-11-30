@@ -47,7 +47,7 @@ Publish the recognition outcome to `<prefix>/door/access/event` without retentio
 {"id":"0baf0e32-239a-4f98-b345-9a0fd4b0cd1f","kind":"lockout","recorded_at":"2026-11-26T08:15:00Z"}
 ```
 
-For every rejected face scan, publish a separate `scan_failed` event to the same topic with QoS 1 and no retention. Include `device_id`. Use a new UUID for each attempt, but reuse that UUID when retransmitting the same attempt so the backend sends only one notification for it.
+For every rejected face scan, publish a separate `scan_failed` event to the same topic with QoS 1 and no retention. Include `device_id`. Use a new UUID for each attempt, but reuse that UUID when retransmitting the same attempt so the backend sends only one notification for it. Upload the matching JPEG or PNG snapshot to `/api/v1/snapshots` with that UUID as `event_id` if you want it in the phone alert. The API waits up to 15 seconds for the photo, then sends a text-only alert if none arrives.
 
 ```json
 {"id":"bb385621-90a5-414a-8957-55739aad9c42","kind":"scan_failed","recorded_at":"2026-11-30T08:15:00Z","device_id":"pi5-gateway","simulated":false}
