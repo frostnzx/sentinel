@@ -28,6 +28,7 @@ func (a *App) handleEvent(topic string, payload []byte) {
 		ID         string    `json:"id"`
 		Kind       string    `json:"kind"`
 		RecordedAt time.Time `json:"recorded_at"`
+		DeviceID   string    `json:"device_id"`
 	}
 	if json.Unmarshal(payload, &event) != nil || event.ID == "" || event.Kind == "" || event.RecordedAt.IsZero() {
 		return
@@ -35,6 +36,9 @@ func (a *App) handleEvent(topic string, payload []byte) {
 	source := "gateway"
 	if strings.HasSuffix(topic, "/node/alert") {
 		source = "node"
+	}
+	if event.Kind == "scan_failed" && (source != "gateway" || strings.TrimSpace(event.DeviceID) == "") {
+		return
 	}
 	_, err := a.db.Exec(context.Background(), `INSERT INTO events(id,source,kind,payload,recorded_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, event.ID, source, event.Kind, payload, event.RecordedAt)
 	if err != nil {

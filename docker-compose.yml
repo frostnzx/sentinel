@@ -37,6 +37,13 @@ services:
       VISITOR_ANALYSIS_MODE: ${VISITOR_ANALYSIS_MODE:-off}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      SCAN_FAILURE_EMAIL_TO: ${SCAN_FAILURE_EMAIL_TO:-}
+      SCAN_FAILURE_EMAIL_FROM: ${SCAN_FAILURE_EMAIL_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-http://localhost:3000}
     ports: ["8080:8080"]
     depends_on:
       db: { condition: service_healthy }

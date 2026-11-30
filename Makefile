@@ -5,7 +5,7 @@ MQTT_PORT ?= 1883
 API_BASE_URL ?= http://localhost:8080/api/v1
 PHOTO_DIR ?= $(HOME)/Downloads
 
-.PHONY: generate generate-go generate-ts publish-dev-sensors publish-dev-events
+.PHONY: generate generate-go generate-ts publish-dev-sensors publish-dev-events publish-dev-failed-scan
 
 generate: generate-go generate-ts
 
@@ -43,3 +43,11 @@ publish-dev-events:
 		curl -fsS --max-time 30 -F "event_id=$$id" -F "image=@$(PHOTO_DIR)/fight$$i.jpg;type=image/jpeg" "$(API_BASE_URL)/snapshots" >/dev/null || { echo "Could not upload fight$$i.jpg for event $$id" >&2; exit 1; }; \
 		echo "Published Pi $$kind access event with fight$$i.jpg: $$id"; \
 	done
+
+publish-dev-failed-scan:
+	@test -n "$(MQTT_TOPIC_PREFIX)" || (echo "Set MQTT_TOPIC_PREFIX in .env" >&2; exit 1)
+	@command -v mosquitto_pub >/dev/null || (echo "mosquitto_pub is required" >&2; exit 1)
+	@command -v uuidgen >/dev/null || (echo "uuidgen is required" >&2; exit 1)
+	@id=$$(uuidgen); recorded_at=$$(date -u +%Y-%m-%dT%H:%M:%SZ); \
+		mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 1 -t "$(MQTT_TOPIC_PREFIX)/door/access/event" -m "{\"id\":\"$$id\",\"kind\":\"scan_failed\",\"recorded_at\":\"$$recorded_at\",\"device_id\":\"pi5-gateway\",\"simulated\":true}" || exit 1; \
+		echo "Published simulated failed scan: $$id"

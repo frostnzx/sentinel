@@ -20,6 +20,8 @@ To publish one development reading for every sensor to the public broker, set `M
 
 To populate Access History with pictures, run `make publish-dev-events`. It publishes six simulated Pi events (`lockout`, `spoof`, and `loiter` twice), waits for each to reach the API, then uploads `fight1.jpg` through `fight6.jpg` from `~/Downloads` as matching snapshots. Refresh http://localhost:3000/events to see them. Set `PHOTO_DIR` for a different image directory or `API_BASE_URL` for a different API; `MQTT_TOPIC_PREFIX`, `MQTT_HOST`, and `MQTT_PORT` work as in `publish-dev-sensors`. Pictures use the HTTP snapshots API, not MQTT.
 
+To test a failed face scan notification, configure `SCAN_FAILURE_EMAIL_TO`, `SCAN_FAILURE_EMAIL_FROM`, `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `DASHBOARD_BASE_URL` in `.env`, then run `make publish-dev-failed-scan`. The API requires SMTP STARTTLS (default port 587), sends a text email with the event details and Access History link, and retries failed sends after 60 seconds. Email is disabled when `SCAN_FAILURE_EMAIL_TO` is empty. Each event ID is notified once after successful delivery, including simulated events; the existing `publish-dev-events` target does not trigger these emails. The public broker does not authenticate event publishers, so use an authenticated broker for real deployment.
+
 ## Contracts and limitations
 
 [OpenAPI](contracts/openapi.json) is the shared HTTP contract; run `make generate` after changing it. The public test broker permits others to publish and read raw topics, including lock commands and face embeddings. Its topic prefix avoids accidental collisions but does not control access. Public-broker automatic unlocking stops when the internet or broker is unavailable.
