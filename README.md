@@ -18,7 +18,7 @@ For fake readings and simulated command handling, run `MQTT_URL=tcp://mqtt:1883 
 
 To publish one development reading for every sensor to the public broker, set `MQTT_TOPIC_PREFIX` in `.env` and run `make publish-dev-sensors`. The target publishes motion detected, door open, vibration detected, 85 mm distance, and 32.5 lux. It creates fresh boot IDs on every run so the API does not discard repeated development messages as duplicates. Override the broker with `MQTT_HOST` and `MQTT_PORT` when needed.
 
-To populate Access History with test data, run `make publish-dev-events`. It publishes a simulated Pi `lockout` access event and an ESP32 `tamper` alert with fresh IDs. Refresh http://localhost:3000/events to see them. It uses the same `MQTT_TOPIC_PREFIX`, `MQTT_HOST`, and `MQTT_PORT` settings as `publish-dev-sensors`.
+To populate Access History with pictures, run `make publish-dev-events`. It publishes six simulated Pi events (`lockout`, `spoof`, and `loiter` twice), waits for each to reach the API, then uploads `fight1.jpg` through `fight6.jpg` from `~/Downloads` as matching snapshots. Refresh http://localhost:3000/events to see them. Set `PHOTO_DIR` for a different image directory or `API_BASE_URL` for a different API; `MQTT_TOPIC_PREFIX`, `MQTT_HOST`, and `MQTT_PORT` work as in `publish-dev-sensors`. Pictures use the HTTP snapshots API, not MQTT.
 
 ## Contracts and limitations
 

@@ -2,6 +2,8 @@
 
 MQTT_HOST ?= test.mosquitto.org
 MQTT_PORT ?= 1883
+API_BASE_URL ?= http://localhost:8080/api/v1
+PHOTO_DIR ?= $(HOME)/Downloads
 
 .PHONY: generate generate-go generate-ts publish-dev-sensors publish-dev-events
 
@@ -27,8 +29,17 @@ publish-dev-events:
 	@test -n "$(MQTT_TOPIC_PREFIX)" || (echo "Set MQTT_TOPIC_PREFIX in .env" >&2; exit 1)
 	@command -v mosquitto_pub >/dev/null || (echo "mosquitto_pub is required" >&2; exit 1)
 	@command -v uuidgen >/dev/null || (echo "uuidgen is required" >&2; exit 1)
-	@for kind in lockout spoof loiter; do \
+	@command -v curl >/dev/null || (echo "curl is required" >&2; exit 1)
+	@for i in 1 2 3 4 5 6; do test -r "$(PHOTO_DIR)/fight$$i.jpg" || { echo "Missing $(PHOTO_DIR)/fight$$i.jpg" >&2; exit 1; }; done
+	@for i in 1 2 3 4 5 6; do \
+		case $$i in 1|4) kind=lockout ;; 2|5) kind=spoof ;; 3|6) kind=loiter ;; esac; \
 		id=$$(uuidgen); recorded_at=$$(date -u +%Y-%m-%dT%H:%M:%SZ); \
 		mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 1 -t "$(MQTT_TOPIC_PREFIX)/door/access/event" -m "{\"id\":\"$$id\",\"kind\":\"$$kind\",\"recorded_at\":\"$$recorded_at\",\"device_id\":\"pi5-gateway\",\"simulated\":true}" || exit 1; \
-		echo "Published Pi $$kind access event: $$id"; \
+		seen=; for attempt in 1 2 3 4 5 6 7 8 9 10; do \
+			if curl -fsS --max-time 3 "$(API_BASE_URL)/devices/door-01/events" 2>/dev/null | grep -Fq "$$id"; then seen=1; break; fi; \
+			sleep 1; \
+		done; \
+		test -n "$$seen" || { echo "API did not receive $$kind event $$id; check its MQTT subscription" >&2; exit 1; }; \
+		curl -fsS --max-time 30 -F "event_id=$$id" -F "image=@$(PHOTO_DIR)/fight$$i.jpg;type=image/jpeg" "$(API_BASE_URL)/snapshots" >/dev/null || { echo "Could not upload fight$$i.jpg for event $$id" >&2; exit 1; }; \
+		echo "Published Pi $$kind access event with fight$$i.jpg: $$id"; \
 	done
