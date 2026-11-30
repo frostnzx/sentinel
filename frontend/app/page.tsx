@@ -33,7 +33,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [commandError, setCommandError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sentAction, setSentAction] = useState<"lock" | "unlock" | null>(null);
+  const [sent, setSent] = useState(false);
   const refresh = useCallback(async () => {
     try {
       const response = await fetch(`${api}/devices/door-01/state`, { cache: "no-store" });
@@ -49,17 +49,17 @@ export default function Home() {
     const id = setInterval(() => void refresh(), 2000);
     return () => clearInterval(id);
   }, [refresh]);
-  const send = async (action: "lock" | "unlock") => {
+  const send = async () => {
     setBusy(true);
-    setSentAction(null);
+    setSent(false);
     setCommandError("");
     try {
       const response = await fetch(`${api}/devices/door-01/commands`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "unlock" }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Command failed");
-      setSentAction(action);
+      setSent(true);
     } catch (cause) {
       setCommandError(cause instanceof Error ? cause.message : "Command failed");
     } finally {
@@ -85,7 +85,7 @@ export default function Home() {
     <section className="lower"><article className="panel"><div className="panelhead"><div><h2>Nearby readings</h2><p>Latest gateway sensor values</p></div><span className="live">● {nearbyLive ? "LIVE" : "STALE"}</span></div>
       <div className="metrics"><Metric label="Distance" value={metricValue(distance, distance?.distance_mm, "mm")}/><Metric label="Light" value={metricValue(light, light?.light_lux, "lux")}/></div>
       <p className="updated">Updated {distance || light ? new Date(Math.max(Date.parse(distance?.received_at || "0"), Date.parse(light?.received_at || "0"))).toLocaleTimeString() : "—"}</p></article>
-      <article className="panel control"><h2>Manual control</h2><p>Commands expire after 10 seconds and require an MQTT connection.</p><div className="buttons"><button disabled={busy || !state?.mqtt_connected} onClick={() => void send("lock")}>Lock door</button><button className="secondary" disabled={busy || !state?.mqtt_connected} onClick={() => void send("unlock")}>Unlock door</button></div>{sentAction && <div className="command"><b>{sentAction === "lock" ? "Lock" : "Unlock"} command sent</b><span>Sent to the MQTT broker</span></div>}</article></section>
+      <article className="panel control"><h2>Manual control</h2><p>Commands expire after 10 seconds and require an MQTT connection.</p><div className="buttons"><button disabled={busy || !state?.mqtt_connected} onClick={() => void send()}>Unlock door</button></div>{sent && <div className="command"><b>Unlock command sent</b><span>Sent to the MQTT broker</span></div>}</article></section>
     <footer>ESP32 online means the API received a sensor reading within 30 seconds. Automatic commands use the public MQTT broker.</footer>
   </main>;
 }
