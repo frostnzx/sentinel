@@ -664,7 +664,7 @@
             "description": "Whether the API is connected to the MQTT broker."
           },
           "latest_attempt": {
-            "description": "Latest count reported by the Pi, or null until a valid count-bearing event arrives.",
+            "description": "Failed-attempt count derived from Pi access events, or null before any event or after manual unlock until the next access event. A lockout remains active until manual unlock.",
             "nullable": true,
             "allOf": [{ "$ref": "#/components/schemas/AccessAttempt" }]
           }
@@ -676,7 +676,7 @@
         "properties": {
           "attempts": { "type": "integer", "minimum": 0, "maximum": 3 },
           "recorded_at": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["scan_failed", "lockout", "attempt_reset"] }
+          "kind": { "type": "string", "enum": ["denied", "spoof", "granted", "lockout"] }
         }
       },
       "CommandRequest": {

@@ -1,33 +1,56 @@
 package main
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 )
 
-func TestDecodeAccessAttempt(t *testing.T) {
-	when := time.Date(2026, 12, 1, 10, 34, 8, 0, time.UTC)
-	for _, test := range []struct {
-		kind, payload string
-		want          int
+func TestCountAccessAttempts(t *testing.T) {
+	if got := countAccessAttempts(nil, nil); got != nil {
+		t.Fatalf("no events: got %+v", got)
+	}
+	base := time.Date(2026, 12, 1, 11, 0, 21, 0, time.UTC)
+	newestFirst := []accessOutcome{}
+	var lockedAt *time.Time
+	for i, step := range []struct {
+		kind string
+		want int
 	}{
-		{"scan_failed", `{"attempts":1}`, 1},
-		{"scan_failed", `{"attempts":2}`, 2},
-		{"lockout", `{"attempts":3}`, 3},
-		{"attempt_reset", `{"attempts":0}`, 0},
-		{"scan_failed", `{}`, -1},
-		{"scan_failed", `{"attempts":3}`, -1},
-		{"lockout", `{"attempts":2}`, -1},
-		{"attempt_reset", `{"attempts":1}`, -1},
-		{"lockout", `{"attempts":"3"}`, -1},
+		{"denied", 1},
+		{"denied", 2},
+		{"granted", 0},
+		{"denied", 1},
+		{"denied", 2},
+		{"granted", 0},
+		{"denied", 1},
+		{"spoof", 2},
+		{"lockout", 3},
+		{"denied", 3},
+		{"granted", 3},
 	} {
-		got := decodeAccessAttempt(test.kind, json.RawMessage(test.payload), when)
-		if test.want == -1 && got == nil {
-			continue
+		when := base.Add(time.Duration(i) * 7 * time.Second)
+		if step.kind == "lockout" {
+			lockedAt = &when
 		}
-		if got == nil || got.Attempts != test.want || string(got.Kind) != test.kind || !got.RecordedAt.Equal(when) {
-			t.Errorf("%s %s: got %+v, want %d", test.kind, test.payload, got, test.want)
+		newestFirst = append([]accessOutcome{{kind: step.kind, recordedAt: when}}, newestFirst...)
+		window := newestFirst
+		if len(window) > 3 {
+			window = window[:3]
 		}
+		got := countAccessAttempts(window, lockedAt)
+		wantKind, wantTime := step.kind, when
+		if lockedAt != nil {
+			wantKind, wantTime = "lockout", *lockedAt
+		}
+		if got == nil || got.Attempts != step.want || string(got.Kind) != wantKind || !got.RecordedAt.Equal(wantTime) {
+			t.Fatalf("event %d (%s): got %+v, want %d", i+1, step.kind, got, step.want)
+		}
+	}
+	if got := countAccessAttempts(nil, nil); got != nil {
+		t.Fatalf("after manual unlock: got %+v", got)
+	}
+	got := countAccessAttempts([]accessOutcome{{kind: "denied", recordedAt: base.Add(time.Minute)}}, nil)
+	if got == nil || got.Attempts != 1 {
+		t.Fatalf("first attempt after manual unlock: %+v", got)
 	}
 }

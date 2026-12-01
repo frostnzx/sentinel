@@ -34,6 +34,13 @@ func TestScanFailureNtfyTopic(t *testing.T) {
 	}
 }
 
+func TestLockoutMessageWithoutDeviceID(t *testing.T) {
+	alert := scanFailureNotification{recordedAt: time.Date(2026, 12, 1, 11, 1, 17, 0, time.UTC)}
+	if got := scanFailureNtfyMessage(alert); got != "Three failed attempts on door-01 at 2026-12-01 11:01:17 UTC" {
+		t.Fatalf("missing device ID: %q", got)
+	}
+}
+
 func TestPublishScanFailureNtfy(t *testing.T) {
 	alert := scanFailureNotification{id: newUUID(), deviceID: "pi5-gateway", recordedAt: time.Date(2026, 11, 30, 8, 15, 0, 0, time.UTC)}
 	requests := 0

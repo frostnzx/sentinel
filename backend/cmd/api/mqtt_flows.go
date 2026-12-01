@@ -24,44 +24,72 @@ type faceSnapshot struct {
 }
 
 func (a *App) latestAttempt(ctx context.Context) (*AccessAttempt, error) {
-	var kind string
-	var payload json.RawMessage
-	var recordedAt time.Time
-	err := a.db.QueryRow(ctx, `SELECT kind,payload,recorded_at FROM events WHERE source='gateway' AND kind IN ('scan_failed','lockout','attempt_reset') AND payload ? 'attempts' ORDER BY received_at DESC,id DESC LIMIT 1`).Scan(&kind, &payload, &recordedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+	var resetAt time.Time
+	resetID := "00000000-0000-0000-0000-000000000000"
+	err := a.db.QueryRow(ctx, `SELECT received_at,id::text FROM events WHERE source='manual' AND kind='unlock' ORDER BY received_at DESC,id DESC LIMIT 1`).Scan(&resetAt, &resetID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
 	}
+	var since any
+	if err == nil {
+		since = resetAt
+	}
+	var lockedAt time.Time
+	err = a.db.QueryRow(ctx, `SELECT recorded_at FROM events WHERE source='gateway' AND kind='lockout' AND ($1::timestamptz IS NULL OR (received_at,id)>($1::timestamptz,$2::uuid)) ORDER BY received_at DESC,id DESC LIMIT 1`, since, resetID).Scan(&lockedAt)
+	if err == nil {
+		return countAccessAttempts(nil, &lockedAt), nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	rows, err := a.db.Query(ctx, `SELECT kind,recorded_at FROM events WHERE source='gateway' AND kind IN ('denied','spoof','granted','lockout') AND ($1::timestamptz IS NULL OR (received_at,id)>($1::timestamptz,$2::uuid)) ORDER BY received_at DESC,id DESC LIMIT 3`, since, resetID)
 	if err != nil {
 		return nil, err
 	}
-	return decodeAccessAttempt(kind, payload, recordedAt), nil
+	defer rows.Close()
+	events := []accessOutcome{}
+	for rows.Next() {
+		var event accessOutcome
+		if err := rows.Scan(&event.kind, &event.recordedAt); err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return countAccessAttempts(events, nil), nil
 }
 
-func decodeAccessAttempt(kind string, payload json.RawMessage, recordedAt time.Time) *AccessAttempt {
-	var event struct {
-		Attempts *int `json:"attempts"`
+type accessOutcome struct {
+	kind       string
+	recordedAt time.Time
+}
+
+// Events are newest first; an active lockout lasts until a manual unlock.
+func countAccessAttempts(events []accessOutcome, lockedAt *time.Time) *AccessAttempt {
+	if lockedAt != nil {
+		return &AccessAttempt{Attempts: 3, RecordedAt: lockedAt.UTC(), Kind: Lockout}
 	}
-	if json.Unmarshal(payload, &event) != nil || event.Attempts == nil {
+	if len(events) == 0 {
 		return nil
 	}
-	n := *event.Attempts
-	switch kind {
-	case "scan_failed":
-		if n < 1 || n > 2 {
-			return nil
-		}
+	count := 0
+	switch events[0].kind {
 	case "lockout":
-		if n != 3 {
-			return nil
+		count = 3
+	case "denied", "spoof":
+		for _, event := range events {
+			if event.kind != "denied" && event.kind != "spoof" {
+				break
+			}
+			count++
+			if count == 3 {
+				break
+			}
 		}
-	case "attempt_reset":
-		if n != 0 {
-			return nil
-		}
-	default:
-		return nil
 	}
-	return &AccessAttempt{Attempts: n, RecordedAt: recordedAt.UTC(), Kind: AccessAttemptKind(kind)}
+	return &AccessAttempt{Attempts: count, RecordedAt: events[0].recordedAt.UTC(), Kind: AccessAttemptKind(events[0].kind)}
 }
 
 func (a *App) handleEvent(topic string, payload []byte) {

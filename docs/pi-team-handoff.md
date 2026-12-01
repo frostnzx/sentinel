@@ -44,13 +44,13 @@ Publish one of these responses to `<prefix>/door/faces/status` without retention
 Publish the recognition outcome to `<prefix>/door/access/event` without retention. Generate a UUID for `id` and use a UTC timestamp in `recorded_at`.
 
 ```json
-{"id":"0baf0e32-239a-4f98-b345-9a0fd4b0cd1f","kind":"lockout","attempts":3,"recorded_at":"2026-11-26T08:15:00Z","device_id":"pi5-gateway"}
+{"id":"0baf0e32-239a-4f98-b345-9a0fd4b0cd1f","kind":"lockout","recorded_at":"2026-11-26T08:15:00Z"}
 ```
 
-For the first and second failed recognition attempts, publish a separate `scan_failed` event to the same topic with QoS 1 and no retention. Include `device_id` and `attempts: 1` or `2`. On the third attempt, publish `lockout` with `attempts: 3` instead. Count complete attempts, not individual camera frames. Publish `attempt_reset` with `attempts: 0` when the Pi resets the counter, including on reboot if the counter starts at zero. Use a new UUID for each event, but reuse it when retransmitting. The dashboard displays the latest reported count. The backend sends a single phone notification for the lockout event, not for attempts one and two. Upload a JPEG or PNG snapshot to `/api/v1/snapshots` with the **lockout** UUID as `event_id` if you want it in the phone alert. The API waits up to 15 seconds for the photo, then sends a text-only alert if none arrives.
+The dashboard counts each `denied` or `spoof` event as one failed attempt. `granted` resets the count to 0/3, and `lockout` is the third failed attempt. The dashboard holds 3/3 until the API confirms publication of a manual Unlock command, then shows 0/0 until the next Pi access event. Publish each outcome with QoS 1 and no retention; use a new UUID for each outcome and reuse it on retransmission. No `attempts` field or reset event is required. The backend sends a phone notification for the lockout event only. Upload a JPEG or PNG snapshot to `/api/v1/snapshots` with the **lockout** UUID as `event_id` if you want it in the phone alert. The API waits up to 15 seconds for the photo, then sends a text-only alert if none arrives.
 
 ```json
-{"id":"bb385621-90a5-414a-8957-55739aad9c42","kind":"scan_failed","attempts":1,"recorded_at":"2026-11-30T08:15:00Z","device_id":"pi5-gateway","simulated":false}
+{"id":"bb385621-90a5-414a-8957-55739aad9c42","kind":"denied","recorded_at":"2026-12-01T11:00:21Z"}
 ```
 
 If you have a visitor photo for that event, upload it as multipart form data. Use the same UUID as `event_id`. The `image` field accepts a JPEG or PNG up to 5 MiB. The event and photo can arrive in either order. The backend keeps the first photo per event.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { components } from "./api-schema";
 
@@ -35,14 +35,18 @@ export default function Home() {
   const [commandError, setCommandError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const latestRefresh = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++latestRefresh.current;
     try {
       const response = await fetch(`${api}/devices/door-01/state`, { cache: "no-store" });
       if (!response.ok) throw new Error("API unavailable");
-      setState(await response.json());
+      const next: State = await response.json();
+      if (request !== latestRefresh.current) return;
+      setState(next);
       setError("");
     } catch {
-      setError("Cannot reach the API");
+      if (request === latestRefresh.current) setError("Cannot reach the API");
     }
   }, []);
   useEffect(() => {
@@ -61,6 +65,7 @@ export default function Home() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Command failed");
       setSent(true);
+      await refresh();
     } catch (cause) {
       setCommandError(cause instanceof Error ? cause.message : "Command failed");
     } finally {
@@ -83,7 +88,7 @@ export default function Home() {
       <article className="card status"><div className="cardtop"><span className="label">MOTION</span><span className="icon">◉</span></div><strong>{sensorLabel(motion, motion?.motion, "Motion", "Clear")}</strong><small>{sensorHint(motion, "Motion sensor report")}</small></article>
       <article className="card status"><div className="cardtop"><span className="label">VIBRATION</span><span className="icon">◌</span></div><strong>{sensorLabel(vibration, vibration?.vibration, "Detected", "Quiet")}</strong><small>{sensorHint(vibration, "Vibration sensor report")}</small></article>
     </section>
-    <section className="panel attempt-panel" aria-live="polite"><span className="label">FAILED ATTEMPTS</span><strong>{state?.latest_attempt ? `${state.latest_attempt.attempts}/3${state.latest_attempt.kind === "lockout" ? " · Lockout" : ""}` : "Unknown"}</strong><small>{state?.latest_attempt ? <>Last reported <time dateTime={state.latest_attempt.recorded_at}>{new Date(state.latest_attempt.recorded_at).toLocaleString()}</time></> : "Waiting for the Pi to report an attempt"}</small></section>
+    <section className="panel attempt-panel" aria-live="polite"><span className="label">FAILED ATTEMPTS</span><strong>{state?.latest_attempt ? `${state.latest_attempt.attempts}/3${state.latest_attempt.kind === "lockout" ? " · Lockout" : ""}` : "0/0"}</strong><small>{state?.latest_attempt ? <>Latest event <time dateTime={state.latest_attempt.recorded_at}>{new Date(state.latest_attempt.recorded_at).toLocaleString()}</time></> : "No current attempt cycle"}</small></section>
     <section className="lower"><article className="panel"><div className="panelhead"><div><h2>Nearby readings</h2><p>Latest gateway sensor values</p></div><span className="live">● {nearbyLive ? "LIVE" : "STALE"}</span></div>
       <div className="metrics"><Metric label="Distance" value={metricValue(distance, distance?.distance_mm, "mm")}/><Metric label="Light" value={metricValue(light, light?.light_lux, "lux")}/></div>
       <p className="updated">Updated {distance || light ? new Date(Math.max(Date.parse(distance?.received_at || "0"), Date.parse(light?.received_at || "0"))).toLocaleTimeString() : "—"}</p></article>

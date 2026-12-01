@@ -164,6 +164,9 @@ func ntfyRequest(ctx context.Context, client *http.Client, endpoint, method stri
 
 func scanFailureNtfyMessage(alert scanFailureNotification) string {
 	device := strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(alert.deviceID))
+	if device == "" {
+		device = "door-01"
+	}
 	runes := []rune(device)
 	if len(runes) > 100 {
 		device = string(runes[:100])

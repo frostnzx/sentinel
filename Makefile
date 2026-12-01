@@ -51,10 +51,14 @@ publish-dev-failed-scan:
 	@command -v uuidgen >/dev/null || (echo "uuidgen is required" >&2; exit 1)
 	@command -v curl >/dev/null || (echo "curl is required" >&2; exit 1)
 	@test -r "$(PHOTO_PATH)" || (echo "Missing $(PHOTO_PATH)" >&2; exit 1)
+	@id=$$(uuidgen); recorded_at=$$(date -u +%Y-%m-%dT%H:%M:%SZ); \
+		mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 1 -t "$(MQTT_TOPIC_PREFIX)/door/access/event" -m "{\"id\":\"$$id\",\"kind\":\"granted\",\"recorded_at\":\"$$recorded_at\"}" || exit 1
+	@sleep 2
 	@for attempt in 1 2 3; do \
-		id=$$(uuidgen); recorded_at=$$(date -u +%Y-%m-%dT%H:%M:%SZ); kind=scan_failed; \
+		id=$$(uuidgen); recorded_at=$$(date -u +%Y-%m-%dT%H:%M:%SZ); kind=denied; \
+		if test "$$attempt" -eq 2; then kind=spoof; fi; \
 		if test "$$attempt" -eq 3; then kind=lockout; fi; \
-		mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 1 -t "$(MQTT_TOPIC_PREFIX)/door/access/event" -m "{\"id\":\"$$id\",\"kind\":\"$$kind\",\"attempts\":$$attempt,\"recorded_at\":\"$$recorded_at\",\"device_id\":\"pi5-gateway\",\"simulated\":true}" || exit 1; \
+		mosquitto_pub -h "$(MQTT_HOST)" -p "$(MQTT_PORT)" -q 1 -t "$(MQTT_TOPIC_PREFIX)/door/access/event" -m "{\"id\":\"$$id\",\"kind\":\"$$kind\",\"recorded_at\":\"$$recorded_at\"}" || exit 1; \
 		if test "$$attempt" -eq 3; then curl -fsS --max-time 30 -F "event_id=$$id" -F "image=@$(PHOTO_PATH)" "$(API_BASE_URL)/snapshots" >/dev/null || exit 1; fi; \
 		echo "Published simulated $$kind attempt $$attempt: $$id"; \
 		if test "$$attempt" -lt 3; then sleep 2; fi; \

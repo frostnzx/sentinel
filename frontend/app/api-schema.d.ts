@@ -321,7 +321,7 @@ export interface components {
             readings: components["schemas"]["Reading"][];
             /** @description Whether the API is connected to the MQTT broker. */
             mqtt_connected: boolean;
-            /** @description Latest count reported by the Pi, or null until a valid count-bearing event arrives. */
+            /** @description Failed-attempt count derived from Pi access events, or null before any event or after manual unlock until the next access event. A lockout remains active until manual unlock. */
             latest_attempt: components["schemas"]["AccessAttempt"] | null;
         };
         AccessAttempt: {
@@ -329,7 +329,7 @@ export interface components {
             /** Format: date-time */
             recorded_at: string;
             /** @enum {string} */
-            kind: "scan_failed" | "lockout" | "attempt_reset";
+            kind: "denied" | "spoof" | "granted" | "lockout";
         };
         CommandRequest: {
             /** @enum {string} */

@@ -266,6 +266,16 @@ func (a *App) createCommand(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "could not publish command")
 		return
 	}
+	if body.Action == "unlock" {
+		confirmedAt := time.Now().UTC()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if _, err := a.db.Exec(ctx, `INSERT INTO events(id,source,kind,payload,recorded_at,received_at) VALUES($1,'manual','unlock',$2,$3,$3)`, id, payload, confirmedAt); err != nil {
+			log.Printf("record manual unlock %s: %v", id, err)
+			writeError(w, 500, "Unlock command was published, but attempt reset could not be saved")
+			return
+		}
+	}
 	jsonResponse(w, http.StatusAccepted, map[string]string{"message": "Command sent"})
 }
 func jsonResponse(w http.ResponseWriter, status int, v any) {
