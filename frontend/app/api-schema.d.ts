@@ -321,6 +321,15 @@ export interface components {
             readings: components["schemas"]["Reading"][];
             /** @description Whether the API is connected to the MQTT broker. */
             mqtt_connected: boolean;
+            /** @description Latest count reported by the Pi, or null until a valid count-bearing event arrives. */
+            latest_attempt: components["schemas"]["AccessAttempt"] | null;
+        };
+        AccessAttempt: {
+            attempts: number;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @enum {string} */
+            kind: "scan_failed" | "lockout" | "attempt_reset";
         };
         CommandRequest: {
             /** @enum {string} */

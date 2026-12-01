@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import type { components } from "./api-schema";
 
 type Reading = {
   sensor?: string;
@@ -15,7 +16,7 @@ type Reading = {
   recorded_at: string;
   received_at: string;
 };
-type State = { door_id: string; online: boolean; mqtt_connected: boolean; readings: Reading[] };
+type State = components["schemas"]["DoorState"];
 
 const api = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api/v1";
 const fresh = (reading?: Reading) => !!reading && Date.now() - Date.parse(reading.received_at) < 30_000;
@@ -82,6 +83,7 @@ export default function Home() {
       <article className="card status"><div className="cardtop"><span className="label">MOTION</span><span className="icon">◉</span></div><strong>{sensorLabel(motion, motion?.motion, "Motion", "Clear")}</strong><small>{sensorHint(motion, "Motion sensor report")}</small></article>
       <article className="card status"><div className="cardtop"><span className="label">VIBRATION</span><span className="icon">◌</span></div><strong>{sensorLabel(vibration, vibration?.vibration, "Detected", "Quiet")}</strong><small>{sensorHint(vibration, "Vibration sensor report")}</small></article>
     </section>
+    <section className="panel attempt-panel" aria-live="polite"><span className="label">FAILED ATTEMPTS</span><strong>{state?.latest_attempt ? `${state.latest_attempt.attempts}/3${state.latest_attempt.kind === "lockout" ? " · Lockout" : ""}` : "Unknown"}</strong><small>{state?.latest_attempt ? <>Last reported <time dateTime={state.latest_attempt.recorded_at}>{new Date(state.latest_attempt.recorded_at).toLocaleString()}</time></> : "Waiting for the Pi to report an attempt"}</small></section>
     <section className="lower"><article className="panel"><div className="panelhead"><div><h2>Nearby readings</h2><p>Latest gateway sensor values</p></div><span className="live">● {nearbyLive ? "LIVE" : "STALE"}</span></div>
       <div className="metrics"><Metric label="Distance" value={metricValue(distance, distance?.distance_mm, "mm")}/><Metric label="Light" value={metricValue(light, light?.light_lux, "lux")}/></div>
       <p className="updated">Updated {distance || light ? new Date(Math.max(Date.parse(distance?.received_at || "0"), Date.parse(light?.received_at || "0"))).toLocaleTimeString() : "—"}</p></article>

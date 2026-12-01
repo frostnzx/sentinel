@@ -13,6 +13,13 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccessAttemptKind.
+const (
+	AttemptReset AccessAttemptKind = "attempt_reset"
+	Lockout      AccessAttemptKind = "lockout"
+	ScanFailed   AccessAttemptKind = "scan_failed"
+)
+
 // Defines values for CommandRequestAction.
 const (
 	Lock   CommandRequestAction = "lock"
@@ -62,6 +69,16 @@ const (
 	GetDoorReadingsParamsSourceCombined GetDoorReadingsParamsSource = "combined"
 )
 
+// AccessAttempt defines model for AccessAttempt.
+type AccessAttempt struct {
+	Attempts   int               `json:"attempts"`
+	Kind       AccessAttemptKind `json:"kind"`
+	RecordedAt time.Time         `json:"recorded_at"`
+}
+
+// AccessAttemptKind defines model for AccessAttempt.Kind.
+type AccessAttemptKind string
+
 // CommandRequest defines model for CommandRequest.
 type CommandRequest struct {
 	Action CommandRequestAction `json:"action"`
@@ -90,6 +107,9 @@ type DoorEvent struct {
 // DoorState defines model for DoorState.
 type DoorState struct {
 	DoorId string `json:"door_id"`
+
+	// LatestAttempt Latest count reported by the Pi, or null until a valid count-bearing event arrives.
+	LatestAttempt *AccessAttempt `json:"latest_attempt"`
 
 	// MqttConnected Whether the API is connected to the MQTT broker.
 	MqttConnected bool      `json:"mqtt_connected"`

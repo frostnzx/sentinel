@@ -20,10 +20,10 @@ Sensor messages carry `device_id`, `boot_id`, `seq`, `simulated`, `valid`, and `
 
 The Pi sends `origin: "auto"` on automatic unlock; the API sends `origin: "manual"` on manual commands. The API responds to a manual HTTP request once the broker confirms publication; it does not wait for `door/cmd/result` or track command outcomes. Devices may still publish results for other consumers. Face sync is a complete retained JSON object with `version`, `model_version`, and `people`; each person has an ID, name, and 2–5 embeddings of 128 numbers. An empty `people` list clears the cache. The Pi acknowledges with `{"version":1,"status":"applied"}` or `{"version":1,"status":"error","error":"reason"}`.
 
-For each rejected face scan, the Pi publishes one non-retained, QoS 1 event to `door/access/event`. Use a fresh UUID for each attempt, and reuse that ID if the same attempt is retransmitted. The backend stores `scan_failed` events and, when `NTFY_TOPIC` is set, sends one ntfy phone alert for each new event. If the Pi uploads a photo with the same UUID, the alert includes it when available; otherwise it sends text after 15 seconds. `lockout`, `spoof`, and `loiter` events do not trigger this alert.
+The Pi publishes a non-retained, QoS 1 event to `door/access/event` after each failed recognition attempt: `scan_failed` with `attempts: 1` or `2`, then `lockout` with `attempts: 3`. Count complete recognition attempts, not camera frames. Publish `attempt_reset` with `attempts: 0` whenever the Pi resets its counter, including after a reboot if the count starts at zero. Use a fresh UUID for each event and reuse it on retransmission. The Overview shows the latest reported count and event time; it does not infer resets. When `NTFY_TOPIC` is set, the backend sends one ntfy phone alert per new `lockout` event. If the Pi uploads a photo with the lockout UUID, the alert includes it when available; otherwise it sends text after 15 seconds. `scan_failed`, `attempt_reset`, `spoof`, and `loiter` do not trigger this alert.
 
 ```json
-{"id":"0baf0e32-239a-4f98-b345-9a0fd4b0cd1f","kind":"scan_failed","recorded_at":"2026-11-30T08:15:00Z","device_id":"pi5-gateway","simulated":false}
+{"id":"0baf0e32-239a-4f98-b345-9a0fd4b0cd1f","kind":"scan_failed","attempts":1,"recorded_at":"2026-11-30T08:15:00Z","device_id":"pi5-gateway","simulated":false}
 ```
 
 Example ESP32 motion, invalid door, and vibration readings (in topic order):

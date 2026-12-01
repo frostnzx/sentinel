@@ -48,7 +48,7 @@ func (a *App) scanFailureNtfyWorker(ctx context.Context, topic string) {
 	defer ticker.Stop()
 	for {
 		if err := a.processScanFailureNtfy(ctx, topic, sendScanFailureNtfy); err != nil && ctx.Err() == nil {
-			log.Printf("scan failure ntfy worker: %v", err)
+			log.Printf("lockout ntfy worker: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -69,7 +69,7 @@ func (a *App) processScanFailureNtfy(ctx context.Context, topic string, send fun
 	var contentType *string
 	err = tx.QueryRow(ctx, `SELECT e.id::text,e.payload,e.recorded_at,p.content_type,p.image
 		FROM events e LEFT JOIN visitor_photos p ON p.event_id=e.id AND p.created_at>now()-interval '30 days'
-		WHERE e.source='gateway' AND e.kind='scan_failed' AND e.scan_failure_notification_sent_at IS NULL
+		WHERE e.source='gateway' AND e.kind='lockout' AND e.scan_failure_notification_sent_at IS NULL
 		AND (e.scan_failure_notification_attempted_at IS NULL OR e.scan_failure_notification_attempted_at <= now()-interval '60 seconds')
 		AND (p.id IS NOT NULL OR e.received_at <= now()-interval '15 seconds')
 		ORDER BY e.received_at FOR UPDATE OF e SKIP LOCKED LIMIT 1`).Scan(&alert.id, &payload, &alert.recordedAt, &contentType, &alert.photo)
@@ -83,7 +83,7 @@ func (a *App) processScanFailureNtfy(ctx context.Context, topic string, send fun
 		DeviceID string `json:"device_id"`
 	}
 	if err = json.Unmarshal(payload, &event); err != nil {
-		return fmt.Errorf("decode failed scan %s: %w", alert.id, err)
+		return fmt.Errorf("decode lockout %s: %w", alert.id, err)
 	}
 	alert.deviceID = event.DeviceID
 	if contentType != nil {
@@ -102,7 +102,7 @@ func (a *App) processScanFailureNtfy(ctx context.Context, topic string, send fun
 		return err
 	}
 	if sendErr != nil {
-		return fmt.Errorf("send failed scan %s to ntfy: %w", alert.id, sendErr)
+		return fmt.Errorf("send lockout %s to ntfy: %w", alert.id, sendErr)
 	}
 	return nil
 }
@@ -120,8 +120,8 @@ func publishScanFailureNtfy(ctx context.Context, client *http.Client, endpoint s
 			ext = ".png"
 		}
 		status, err := ntfyRequest(ctx, client, endpoint, http.MethodPut, photo, map[string]string{
-			"Content-Type": mime, "Filename": "scan-" + alert.id + ext,
-			"Title": "Failed face scan", "Message": message,
+			"Content-Type": mime, "Filename": "lockout-" + alert.id + ext,
+			"Title": "Door lockout", "Message": message,
 		})
 		if err != nil {
 			return err
@@ -134,7 +134,7 @@ func publishScanFailureNtfy(ctx context.Context, client *http.Client, endpoint s
 		}
 	}
 	status, err := ntfyRequest(ctx, client, endpoint, http.MethodPost, []byte(message), map[string]string{
-		"Content-Type": "text/plain; charset=utf-8", "Title": "Failed face scan",
+		"Content-Type": "text/plain; charset=utf-8", "Title": "Door lockout",
 	})
 	if err != nil {
 		return err
@@ -168,7 +168,7 @@ func scanFailureNtfyMessage(alert scanFailureNotification) string {
 	if len(runes) > 100 {
 		device = string(runes[:100])
 	}
-	return fmt.Sprintf("Rejected scan on %s at %s UTC", device, alert.recordedAt.UTC().Format("2006-01-02 15:04:05"))
+	return fmt.Sprintf("Three failed attempts on %s at %s UTC", device, alert.recordedAt.UTC().Format("2006-01-02 15:04:05"))
 }
 
 func ntfyPhoto(data []byte, mime string) ([]byte, string) {

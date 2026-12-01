@@ -23,6 +23,47 @@ type faceSnapshot struct {
 	People       []facePerson `json:"people"`
 }
 
+func (a *App) latestAttempt(ctx context.Context) (*AccessAttempt, error) {
+	var kind string
+	var payload json.RawMessage
+	var recordedAt time.Time
+	err := a.db.QueryRow(ctx, `SELECT kind,payload,recorded_at FROM events WHERE source='gateway' AND kind IN ('scan_failed','lockout','attempt_reset') AND payload ? 'attempts' ORDER BY received_at DESC,id DESC LIMIT 1`).Scan(&kind, &payload, &recordedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return decodeAccessAttempt(kind, payload, recordedAt), nil
+}
+
+func decodeAccessAttempt(kind string, payload json.RawMessage, recordedAt time.Time) *AccessAttempt {
+	var event struct {
+		Attempts *int `json:"attempts"`
+	}
+	if json.Unmarshal(payload, &event) != nil || event.Attempts == nil {
+		return nil
+	}
+	n := *event.Attempts
+	switch kind {
+	case "scan_failed":
+		if n < 1 || n > 2 {
+			return nil
+		}
+	case "lockout":
+		if n != 3 {
+			return nil
+		}
+	case "attempt_reset":
+		if n != 0 {
+			return nil
+		}
+	default:
+		return nil
+	}
+	return &AccessAttempt{Attempts: n, RecordedAt: recordedAt.UTC(), Kind: AccessAttemptKind(kind)}
+}
+
 func (a *App) handleEvent(topic string, payload []byte) {
 	var event struct {
 		ID         string    `json:"id"`

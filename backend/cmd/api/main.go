@@ -194,7 +194,7 @@ func (a *App) ready(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusOK)
 }
-func (a *App) state(w http.ResponseWriter, _ *http.Request) {
+func (a *App) state(w http.ResponseWriter, r *http.Request) {
 	a.mu.RLock()
 	values := make([]StoredReading, 0, len(a.latest))
 	for _, v := range a.latest {
@@ -202,7 +202,12 @@ func (a *App) state(w http.ResponseWriter, _ *http.Request) {
 	}
 	online := a.nodeOnlineLocked()
 	a.mu.RUnlock()
-	jsonResponse(w, http.StatusOK, map[string]any{"door_id": "door-01", "online": online, "mqtt_connected": a.mqtt != nil && a.mqtt.IsConnected(), "readings": values})
+	attempt, err := a.latestAttempt(r.Context())
+	if err != nil {
+		writeError(w, 500, "could not read latest attempt")
+		return
+	}
+	jsonResponse(w, http.StatusOK, map[string]any{"door_id": "door-01", "online": online, "mqtt_connected": a.mqtt != nil && a.mqtt.IsConnected(), "readings": values, "latest_attempt": attempt})
 }
 func (a *App) readings(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))

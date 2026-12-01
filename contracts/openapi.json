@@ -642,7 +642,8 @@
           "door_id",
           "online",
           "readings",
-          "mqtt_connected"
+          "mqtt_connected",
+          "latest_attempt"
         ],
         "properties": {
           "door_id": {
@@ -661,7 +662,21 @@
           "mqtt_connected": {
             "type": "boolean",
             "description": "Whether the API is connected to the MQTT broker."
+          },
+          "latest_attempt": {
+            "description": "Latest count reported by the Pi, or null until a valid count-bearing event arrives.",
+            "nullable": true,
+            "allOf": [{ "$ref": "#/components/schemas/AccessAttempt" }]
           }
+        }
+      },
+      "AccessAttempt": {
+        "type": "object",
+        "required": ["attempts", "recorded_at", "kind"],
+        "properties": {
+          "attempts": { "type": "integer", "minimum": 0, "maximum": 3 },
+          "recorded_at": { "type": "string", "format": "date-time" },
+          "kind": { "type": "string", "enum": ["scan_failed", "lockout", "attempt_reset"] }
         }
       },
       "CommandRequest": {

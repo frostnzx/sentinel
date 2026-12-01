@@ -39,18 +39,18 @@ func TestPublishScanFailureNtfy(t *testing.T) {
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
-		if r.Header.Get("Title") != "Failed face scan" || r.URL.Path != "/smart-sentinel-9dfafc" {
+		if r.Header.Get("Title") != "Door lockout" || r.URL.Path != "/smart-sentinel-9dfafc" {
 			t.Errorf("wrong ntfy headers or topic: %+v", r)
 		}
 		body := new(bytes.Buffer)
 		_, _ = body.ReadFrom(r.Body)
 		switch requests {
 		case 1:
-			if r.Method != http.MethodPost || !strings.Contains(body.String(), "pi5-gateway at 2026-11-30 08:15:00 UTC") {
+			if r.Method != http.MethodPost || !strings.Contains(body.String(), "Three failed attempts on pi5-gateway at 2026-11-30 08:15:00 UTC") {
 				t.Errorf("wrong text alert: %s %q", r.Method, body.String())
 			}
 		case 2:
-			if r.Method != http.MethodPut || r.Header.Get("Filename") != "scan-"+alert.id+".jpg" || r.Header.Get("Message") == "" || body.String() != "small image" {
+			if r.Method != http.MethodPut || r.Header.Get("Filename") != "lockout-"+alert.id+".jpg" || r.Header.Get("Message") == "" || body.String() != "small image" {
 				t.Errorf("wrong photo alert: %s %q %+v", r.Method, body.String(), r.Header)
 			}
 		case 3:
@@ -180,13 +180,16 @@ func TestScanFailureNtfyDelivery(t *testing.T) {
 	if _, err = pool.Exec(ctx, `INSERT INTO visitor_photos(id,event_id,content_type,image) VALUES($1,$2,'image/jpeg',$3)`, newUUID(), id1, []byte("photo one")); err != nil {
 		t.Fatal(err)
 	}
-	publish(id1, "scan_failed")
-	publish(id1, "scan_failed")
-	publish(id2, "scan_failed")
-	publish(id3, "scan_failed")
-	publish(newUUID(), "lockout")
+	publish(newUUID(), "scan_failed")
+	publish(newUUID(), "scan_failed")
+	publish(id1, "lockout")
+	publish(id1, "lockout")
+	publish(id2, "lockout")
+	publish(id3, "lockout")
 	applyMigration("007_scan_failure_email.sql")
 	applyMigration("008_scan_failure_notification.sql")
+	applyMigration("009_lockout_notification.sql")
+	applyMigration("009_lockout_notification.sql")
 	attempts := map[string]int{}
 	send := func(_ context.Context, _ string, alert scanFailureNotification) error {
 		attempts[alert.id]++
@@ -233,6 +236,6 @@ func TestScanFailureNtfyDelivery(t *testing.T) {
 		t.Fatalf("text fallback was not sent: %v, %+v", err, attempts)
 	}
 	if err = process(); err != nil || len(attempts) != 3 || attempts[id1] != 1 {
-		t.Fatalf("duplicate or unrelated alert sent: %v, %+v", err, attempts)
+		t.Fatalf("duplicate or non-lockout alert sent: %v, %+v", err, attempts)
 	}
 }
